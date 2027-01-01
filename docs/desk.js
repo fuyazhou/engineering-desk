@@ -140,6 +140,7 @@ function render() {
     'Acceptance: '+p.acceptance, exclusions
   ].join('\n');
   if(typeof window.onScope === 'function') content = window.onScope(brief,content);
+  if ($('contact')) $('contact').hidden = ![ready,'Individual scoping'].includes(status);
   $('preview').textContent = content;
   $('feedback').textContent = '';
 }
