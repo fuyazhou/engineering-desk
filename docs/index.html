@@ -6,8 +6,8 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Engineering Desk · Register Bench</title>
-<link rel="stylesheet" href="desk.css">
-<script defer src="desk.js?v=4"></script>
+<link rel="stylesheet" href="desk.css?v=5">
+<script defer src="desk.js?v=5"></script>
 </head>
 <body>
 <header><div class="wrap row">
@@ -46,6 +46,8 @@
 <label class="wide">Technical scope<select id="format">
 <option value="unknown">Encoding or scale still unknown</option>
 <option value="standard">FC03 / FC04 · fixed scale · 16 or 32 bits</option>
+<option value="tcp">TCP or mixed captures</option>
+<option value="fault">Troubleshoot a saved exchange</option>
 <option value="other">Other offline encoding or dynamic scale</option>
 <option value="compare">Compare two map revisions</option>
 <option value="bench">Simulated writes and readback</option>
@@ -80,7 +82,22 @@
 <h3>Acceptance check</h3><p id="acceptance"></p>
 <h3>Required input</h3><p id="needed"></p>
 
-<button id="sample">Download synthetic example (JSON) ↓</button>
+<div id="suiteExamples" hidden>
+<h3>Try a parser fault</h3>
+<p class="small">One synthetic RTU temperature read and four faulty replies. The example reader runs here without a device.</p>
+<label class="inject"><input type="checkbox" id="rtuInject"> Simulate a missing CRC check</label>
+<div aria-live="polite"><strong id="rtuResult"></strong><p id="rtuNotice"></p></div>
+<details>
+<summary>Replay files and results</summary>
+<p>Load <b>suite.json</b> and then <b>readings.json</b> in <a href="https://fuyazhou.github.io/modbus-proof/observations.html" target="_blank" rel="noopener noreferrer">Modbus Proof ↗</a>. The positive reading matches in both modes.</p>
+<p>Check the four faulty replies separately. Match each <b>negative.json</b> reason to its variant in <b>rejections.json</b> and compare the observed result. In fault mode, the CRC variant reads “accepted”.</p>
+<div class="rtuFiles"><button id="suiteFile">suite.json ↓</button><button id="faultFile">negative.json ↓</button></div>
+<div class="rtuFiles" id="runFiles" hidden><button id="readingsFile">readings.json ↓</button><button id="rejectionsFile">rejections.json ↓</button></div>
+<p id="rtuError" hidden>Open this page over HTTPS to export fingerprinted results.</p>
+<p class="small">Only this example reader has run. Keep the original file bytes for comparison. Never transmit these frames to equipment.</p>
+</details>
+</div>
+<button id="sample">Download example excerpt (JSON) ↓</button>
 <details id="mapExample" hidden>
 <summary>Reproduce the overlap at offset 1</summary>
 <p>The JSON covers one of three findings for the fictional Demo-M5, revision R1. These public links open in a new tab or download a file.</p>

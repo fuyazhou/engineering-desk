@@ -94,3 +94,11 @@ footer { border-top:1px solid var(--edge); padding:24px 0; font-size:14px; flex-
   .actions { font-size:15px }
 }
 @media(prefers-reduced-motion:reduce){ * { transition:none } }
+#suiteExamples { margin:20px 0 6px; padding:0 0 14px; border-block:1px solid #ffffff40; overflow-wrap:anywhere }
+#suiteExamples .inject { display:flex; align-items:center; gap:10px; margin:14px 0; cursor:pointer }
+#rtuResult { display:block; color:var(--lime); margin-bottom:6px }
+#rtuResult.warning { color:#ffca87 }
+#suiteExamples details { margin-top:10px }
+#suiteExamples button, #suiteExamples a { color:var(--lime); text-decoration:underline; text-underline-offset:4px }
+.rtuFiles:not([hidden]) { display:flex; flex-wrap:wrap; column-gap:18px; margin-top:5px }
+.rtuFiles button { font:14px var(--mono) }

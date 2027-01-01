@@ -74,6 +74,10 @@ for (const [key, p] of Object.entries(plans)) {
 }
 const services = {bench:'Offline bench setup',modbus:'Two-map review'};
 const separateTerms = 'The original plan terms do not apply. Confirm scope and deliverables separately.';
+const captureReasons = {
+  tcp:'The regression suite covers synthetic RTU replies only. TCP or mixed captures need individual scoping.',
+  fault:'Synthetic RTU tests cannot establish why a saved exchange failed. Troubleshooting needs individual scoping.'
+};
 function qualify(p, models, points) {
   const type = $('format').value;
   const source = $('source').value;
@@ -81,6 +85,7 @@ function qualify(p, models, points) {
   if(type === 'bench') return ['Separate review','Simulated writes need a separate bench test plan.',null,'bench'];
   if(type === 'compare') return ['Separate review','Compare two revisions separately, tracking added, removed and changed points.',null,'modbus'];
   if(!models || !points) return ['Incomplete','Enter integer counts from 1 to 999.'];
+  if(plan !== 'custom' && captureReasons[type]) return ['Review scope',captureReasons[type],'custom'];
   if(plan === 'fleet' && models < 2) return ['Review scope','Comparison requires at least two models.',points <= 5 ? 'profile' : points <= 10 ? 'suite' : 'custom'];
   if(plan !== 'custom') {
     if(type === 'other') return ['Review scope','Nonstandard encoding or dynamic scaling needs a feasibility review.','custom'];
@@ -107,11 +112,16 @@ function render() {
   const [status,reason,route,service] = qualify(p,models,points);
   const destination = services[service];
   const showService = step > 0 && !!destination;
+  const mismatch = plan !== 'custom' && !!captureReasons[$('format').value];
+  const hideTerms = showService || (step > 0 && mismatch);
   $('mapExample').hidden = plan !== 'map' || showService;
+  const hideReplay = ![ready,'Missing inputs'].includes(status);
+  if ($('suiteExamples')) $('suiteExamples').hidden = plan !== 'suite' || hideReplay;
+  $('sample').hidden = plan === 'suite' && hideReplay;
   $('name').textContent = showService ? destination : p.name;
-  $('limit').textContent = showService ? separateTerms : p.limit;
-  if ($('planTerms')) $('planTerms').hidden = showService;
-  for(const id of ['outputs','acceptance','needed']) $(id).textContent = showService ? '' : p[id];
+  $('limit').textContent = hideTerms ? separateTerms : p.limit;
+  if ($('planTerms')) $('planTerms').hidden = hideTerms;
+  for(const id of ['outputs','acceptance','needed']) $(id).textContent = hideTerms ? '' : p[id];
   $('id').textContent = 'RB / '+(showService ? service : plan);
   $('state').textContent = step ? status : '';
   const explanation = destination ? destination+'. '+reason+' '+separateTerms : reason;
@@ -136,16 +146,17 @@ function render() {
   const authorized = $('rights').checked;
   brief = {plan:destination ? null : plan,models,points,model,question,status,reason:explanation,source,format,authorized,
     recommendedPlan:route || null, separateReview:service || null,exclusions};
-  if (!destination) Object.assign(brief,{limit:p.limit,outputs:p.outputs,acceptance:p.acceptance,needed:p.needed});
+  const includeTerms = !destination && !mismatch;
+  if (includeTerms) Object.assign(brief,{limit:p.limit,outputs:p.outputs,acceptance:p.acceptance,needed:p.needed});
   content = [
     'REGISTER BENCH / '+(destination || p.name), message, '',
     'Model or family: '+(model || 'Unspecified'),
-    'Question: '+(question || (destination ? 'Unspecified' : p.purpose)),
+    'Question: '+(question || (includeTerms ? p.purpose : 'Unspecified')),
     'Models: '+(models ?? 'Invalid')+' · Max points per model: '+(points ?? 'Invalid'),
     'Evidence: '+source,'Scope: '+format,
     'Authorized sanitized inputs: '+(authorized ? 'Confirmed' : 'Unconfirmed'),
     route ? 'Consider: '+plans[route].name : '', '',
-    ...(destination ? [] : ['Requested scope: '+p.limit,'Required input: '+p.needed,
+    ...(!includeTerms ? [] : ['Requested scope: '+p.limit,'Required input: '+p.needed,
       'Outputs: '+p.outputs,'Acceptance: '+p.acceptance]), exclusions
   ].join('\n');
   if(typeof window.onScope === 'function') content = window.onScope(brief,content);
@@ -181,9 +192,10 @@ $('next').onclick = $('edit').onclick = () => show(1);
 $('back').onclick = () => show(0);
 $('review').onclick = () => show(2);
 document.querySelector('.fields').oninput = render;
+function jsonFile(data) { return JSON.stringify(data,null,2)+'\n'; }
 function download(name,data) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'}));
+  a.href = URL.createObjectURL(new Blob([jsonFile(data)],{type:'application/json'}));
   a.download = name+'.json';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href),30000);
@@ -202,6 +214,78 @@ $('copy').onclick = async () => {
     $('feedback').textContent = 'Clipboard unavailable. Copy the selected text manually.';
   }
 };
+// Pinned output from the delivery simulator, checked separately against the
+// Python generator. The example reader below sees only bytes and a fixed scale.
+function setupRtuReplay() {
+  const suite = {version:1,name:'Synthetic register reads',cases:[{
+    id:'r001',name:'Temperature',unitId:1,fc:4,start:0,count:1,address:0,
+    type:'uint16',order:'AB',scale:0.1,unit:'°C',expected:23.5,tolerance:2.35e-13,
+    request:'01040000000131CA',reply:'01040200EBF97F'
+  }]};
+  const bad = [
+    {id:'r001',reply:'01040200EBF97E',reason:'crc'},
+    {id:'r001',reply:'018402C2C1',reason:'exception-2'},
+    {id:'r001',reply:'02040200EBBD7F',reason:'unit'},
+    {id:'r001',reply:'01040400EB197E',reason:'length'}
+  ];
+  const bytes = hex => Uint8Array.from(hex.match(/../g), pair => parseInt(pair,16));
+  function valid(frame) {
+    let crc=0xffff;
+    for (const octet of frame) {
+      crc ^= octet;
+      for(let i=0;i<8;i++) crc = (crc & 1) ? (crc >>> 1) ^ 0xa001 : crc >>> 1;
+    }
+    return crc===0;
+  }
+  function read(request, reply, inject) {
+    const q=bytes(request), r=bytes(reply);
+    if(q.length!==8 || !valid(q) || q[1]!==4 || q[4]!==0 || q[5]!==1) throw Error('Invalid fixture');
+    if(r.length<5) return 'length';
+    if(!valid(r) && !inject) return 'crc';
+    if(r[0]!==q[0]) return 'unit';
+    if(r[1]===(q[1]|128) && r.length===5) return 'exception-'+r[2];
+    if(r[1]!==q[1]) return 'function';
+    if(r[2]!==2 || r.length!==7) return 'length';
+    return ((r[3]<<8)|r[4])/10;
+  }
+  const point=suite.cases[0];
+  const fileHash=async data=>{
+    const raw=new TextEncoder().encode(jsonFile(data));
+    const digest=await crypto.subtle.digest('SHA-256',raw);
+    return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+  };
+  $('suiteFile').onclick=()=>download('suite',suite);
+  $('faultFile').onclick=()=>download('negative',bad);
+  let generation=0;
+  async function replay() {
+    const current=++generation;
+    const inject=$('rtuInject').checked;
+    const run=inject?'Synthetic CRC check omitted':'Synthetic reference reader';
+    const value=read(point.request,point.reply,inject);
+    const rejections=bad.map(({id,reason,reply})=>{
+      const answer=read(point.request,reply,inject);
+      return {id,variant:reason,observed:typeof answer==='number'?'accepted':answer};
+    });
+    const failures=rejections.filter(r=>r.variant!==r.observed);
+    $('rtuResult').textContent=value+' °C · '+(bad.length-failures.length)+' of '+bad.length+' faults rejected correctly';
+    $('rtuNotice').textContent=failures.length?'The reading still looks right, but the reader accepted a reply with a bad checksum.':'The reader checked the checksum, exception code, unit ID and length.';
+    $('rtuResult').classList.toggle('warning',!!failures.length);
+    $('runFiles').hidden=true;
+    $('rtuError').hidden=true;
+    try {
+      const [suiteSha256,negativeSha256]=await Promise.all([fileHash(suite),fileHash(bad)]);
+      if(current!==generation) return;
+      $('readingsFile').onclick=()=>download('readings',{schema:'modbus-observations/1',suiteSha256,run,readings:[{id:point.id,unit:'°C',value}]});
+      $('rejectionsFile').onclick=()=>download('rejections',{schema:'modbus-rejections/1',suiteSha256,negativeSha256,run,rejections});
+      $('runFiles').hidden=false;
+    } catch {
+      if(current===generation) $('rtuError').hidden=false;
+    }
+  }
+  $('rtuInject').onchange=replay;
+  replay();
+}
+if ($('suiteExamples')) setupRtuReplay();
 $('sample').onclick = () => {
   const point = {name:'Temperature',fc:4,offset:0,type:'uint16',order:'AB',scale:0.1,unit:'°C'};
   const fixture = (model,offset,page) => ({
@@ -241,7 +325,7 @@ $('sample').onclick = () => {
     },
     profile:decoded,
     suite:{point:decoded,cases:[
-      {request:'01 04 00 00 00 01 31 CA',reply:'01 04 02 00 EB 00 00',expected:'Reject invalid CRC'},
+      {request:'01 04 00 00 00 01 31 CA',reply:'01 04 02 00 EB F9 7E',expected:'Reject invalid CRC'},
       {request:'01 04 00 00 00 01 31 CA',reply:'01 04 02 00 EB F9 7F',expected:'Decode 23.5 °C'}
     ]},
     fleet:{a:decoded,b:fixture('B',7,2),finding:'Same unit and scale, different offsets.'},
