@@ -72,6 +72,8 @@ for (const [key, p] of Object.entries(plans)) {
   label.append(input,body,node('b',p.points ? '≤ '+p.points+' pts' : 'Open'));
   $('plans').append(label);
 }
+const services = {bench:'Offline bench setup',modbus:'Two-map review'};
+const separateTerms = 'The original plan terms do not apply. Confirm scope and deliverables separately.';
 function qualify(p, models, points) {
   const type = $('format').value;
   const source = $('source').value;
@@ -103,10 +105,16 @@ function render() {
   const p = plans[plan];
   const models = count('models'), points = count('points');
   const [status,reason,route,service] = qualify(p,models,points);
-  for(const id of ['name','limit','outputs','acceptance','needed']) $(id).textContent = p[id];
-  $('id').textContent = 'RB / '+plan;
+  const destination = services[service];
+  const showService = step > 0 && !!destination;
+  $('name').textContent = showService ? destination : p.name;
+  $('limit').textContent = showService ? separateTerms : p.limit;
+  if ($('planTerms')) $('planTerms').hidden = showService;
+  for(const id of ['outputs','acceptance','needed']) $(id).textContent = showService ? '' : p[id];
+  $('id').textContent = 'RB / '+(showService ? service : plan);
   $('state').textContent = step ? status : '';
-  const message = status+' — '+reason;
+  const explanation = destination ? destination+'. '+reason+' '+separateTerms : reason;
+  const message = status+' — '+explanation;
   for(const id of ['guidance','outcome']) {
     $(id).textContent = message;
 
@@ -125,22 +133,33 @@ function render() {
   const source = $('source').selectedOptions[0].textContent;
   const format = $('format').selectedOptions[0].textContent;
   const authorized = $('rights').checked;
-  brief = {plan,models,points,model,question,status,reason,source,format,authorized,
-    recommendedPlan:route || null, separateReview:service || null,
-    limit:p.limit,outputs:p.outputs,acceptance:p.acceptance,needed:p.needed,exclusions};
+  brief = {plan:destination ? null : plan,models,points,model,question,status,reason:explanation,source,format,authorized,
+    recommendedPlan:route || null, separateReview:service || null,exclusions};
+  if (!destination) Object.assign(brief,{limit:p.limit,outputs:p.outputs,acceptance:p.acceptance,needed:p.needed});
   content = [
-    'REGISTER BENCH / '+p.name, message, '',
+    'REGISTER BENCH / '+(destination || p.name), message, '',
     'Model or family: '+(model || 'Unspecified'),
-    'Question: '+(question || p.purpose),
+    'Question: '+(question || (destination ? 'Unspecified' : p.purpose)),
     'Models: '+(models ?? 'Invalid')+' · Max points per model: '+(points ?? 'Invalid'),
     'Evidence: '+source,'Scope: '+format,
     'Authorized sanitized inputs: '+(authorized ? 'Confirmed' : 'Unconfirmed'),
     route ? 'Consider: '+plans[route].name : '', '',
-    'Requested scope: '+p.limit,'Required input: '+p.needed,'Outputs: '+p.outputs,
-    'Acceptance: '+p.acceptance, exclusions
+    ...(destination ? [] : ['Requested scope: '+p.limit,'Required input: '+p.needed,
+      'Outputs: '+p.outputs,'Acceptance: '+p.acceptance]), exclusions
   ].join('\n');
   if(typeof window.onScope === 'function') content = window.onScope(brief,content);
-  if ($('contact')) $('contact').hidden = ![ready,'Individual scoping'].includes(status);
+  const eligible = [ready,'Individual scoping'].includes(status);
+  const link = $('reviewLink');
+  if (link) {
+    $('destination').textContent = destination || 'review form';
+    const category = eligible && Object.hasOwn(plans,plan) ? plan :
+      status === 'Separate review' && Object.hasOwn(services,service) ? service : null;
+    if (category) link.href = link.dataset.root + '#desk-' + category;
+    else link.removeAttribute('href');
+    $('contact').hidden = !category;
+  } else {
+    $('contact').hidden = !eligible;
+  }
   $('preview').textContent = content;
   $('feedback').textContent = '';
 }

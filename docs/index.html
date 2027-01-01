@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Engineering Desk · Register Bench</title>
 <link rel="stylesheet" href="desk.css">
-<script defer src="desk.js"></script>
+<script defer src="desk.js?v=2"></script>
 </head>
 <body>
 <header><div class="wrap row">
@@ -63,8 +63,8 @@
 <div class="actions"><button id="edit">← Inputs</button><button class="secondary" id="copy">Copy text</button><button class="primary" id="download">Download JSON ↓</button></div>
 <p id="feedback" role="status"></p>
 <div id="contact" hidden>
-<a href="https://fuyazhou.github.io/one-person-company-lab/review/" target="_blank" rel="noopener noreferrer" aria-describedby="transferNote">Request an engineering review (opens in a new tab)</a>
-<p id="transferNote">Your plan and files stay here. Nothing is transferred to the review page.</p>
+<a id="reviewLink" data-root="https://fuyazhou.github.io/one-person-company-lab/review/" target="_blank" rel="noopener noreferrer" aria-describedby="transferNote">Open <span id="destination">review form</span> with only the category preselected (new tab)</a>
+<p id="transferNote">No files or brief details are sent. Check the preselected category on the next form before continuing.</p>
 </div>
 
 </section>
@@ -75,11 +75,13 @@
 <h2 id="name"></h2>
 <p id="limit"></p>
 <div id="state" role="status"></div>
+<div id="planTerms">
 <h3>Deliverables</h3><p id="outputs"></p>
 <h3>Acceptance check</h3><p id="acceptance"></p>
 <h3>Required input</h3><p id="needed"></p>
 
 <button id="sample">Download synthetic example ↓</button>
+</div>
 </div>
 <details><summary>Limits and other reviews</summary>
 <p>No live device access, field writes, commissioning, or certification. Synthetic results cannot establish hardware behavior.</p>
