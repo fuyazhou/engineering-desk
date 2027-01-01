@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Engineering Desk · Register Bench</title>
 <link rel="stylesheet" href="desk.css">
-<script defer src="desk.js?v=2"></script>
+<script defer src="desk.js?v=3"></script>
 </head>
 <body>
 <header><div class="wrap row">
@@ -80,7 +80,17 @@
 <h3>Acceptance check</h3><p id="acceptance"></p>
 <h3>Required input</h3><p id="needed"></p>
 
-<button id="sample">Download synthetic example ↓</button>
+<button id="sample">Download synthetic example (JSON) ↓</button>
+<details id="mapExample" hidden>
+<summary>Reproduce the overlap at offset 1</summary>
+<p>The JSON covers one of three findings for the fictional Demo-M5, revision R1. These public links open in a new tab or download a file.</p>
+<ol>
+<li>Check rows 2 and 3 in the <a id="pointRows" href="https://fuyazhou.github.io/one-person-company-lab/map-review/diagnostic-rows.csv" target="_blank" rel="noopener noreferrer">point status CSV</a>. Both use FC04. Line voltage spans offsets 0 and 1. Frequency starts at 1.</li>
+<li>Find the row 3 address issue in the <a id="issueRows" href="https://fuyazhou.github.io/one-person-company-lab/map-review/issues.csv" target="_blank" rel="noopener noreferrer">findings CSV</a>. Both points are blocked until their offsets, widths and numbering convention are confirmed.</li>
+<li>In the <a id="worksheet" href="https://fuyazhou.github.io/one-person-company-lab/map-review/#worksheet" target="_blank" rel="noopener noreferrer">two-point worksheet</a>, select <strong>Original pair</strong>. Expect “Overlap at offset 1”. Select <strong>Revised pair</strong> for “No overlap”.</li>
+</ol>
+<p>The revised pair assumes Frequency starts at offset 2 (reference 30003). This checks only the pair and does not verify a device configuration.</p>
+</details>
 </div>
 </div>
 <details><summary>Limits and other reviews</summary>

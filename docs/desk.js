@@ -107,6 +107,7 @@ function render() {
   const [status,reason,route,service] = qualify(p,models,points);
   const destination = services[service];
   const showService = step > 0 && !!destination;
+  $('mapExample').hidden = plan !== 'map' || showService;
   $('name').textContent = showService ? destination : p.name;
   $('limit').textContent = showService ? separateTerms : p.limit;
   if ($('planTerms')) $('planTerms').hidden = showService;
@@ -205,7 +206,32 @@ $('sample').onclick = () => {
   const point = {name:'Temperature',fc:4,offset:0,type:'uint16',order:'AB',scale:0.1,unit:'°C'};
   const decoded = {...point,source:'Synthetic specification A, p. 1',hex:'00EB',expected:23.5};
   const examples = {
-    map:{normalized:[point],issues:[{row:2,reason:'Offset 0 already occupied by Temperature'}]},
+    map:{
+      scope:'One of three findings from five synthetic points. Diagnostic only. Do not use as device configuration.',
+      diagnosticRows:{
+        url:$('pointRows').href,
+        rows:[
+          {location:'CSV row 2',status:'Blocked',model:'Demo-M5',revision:'R1',name:'Line voltage',fc:'4',address:'0',reference:'30001',type:'float32',order:'ABCD',scale:'1.0',unit:'V'},
+          {location:'CSV row 3',status:'Blocked',model:'Demo-M5',revision:'R1',name:'Frequency',fc:'4',address:'1',reference:'30002',type:'uint16',order:'AB',scale:'0.01',unit:'Hz'}
+        ]
+      },
+      issues:{
+        url:$('issueRows').href,
+        rows:[{
+          severity:'block',location:'CSV row 3',field:'address',message:'Register 1 overlaps CSV row 2',
+          impacted_points:'CSV row 3 (Frequency) · CSV row 2 (Line voltage)',
+          next_evidence:'Show the zero-based offset, register count and address convention for each affected point.'
+        }]
+      },
+      worksheet:{
+        url:$('worksheet').href,
+        instructions:'Use CSV row 2 as Point A and row 3 as Point B. Both use FC04. The address is the zero-based offset. Line voltage occupies two registers and Frequency occupies one.',
+        checks:[
+          {preset:'Original pair',expected:'Overlap at offset 1'},
+          {preset:'Revised pair',assumption:'Frequency moves to offset 2 with reference 30003.',expected:'No overlap'}
+        ]
+      }
+    },
     profile:decoded,
     suite:{point:decoded,cases:[
       {request:'01 04 00 00 00 01 31 CA',reply:'01 04 02 00 EB 00 00',expected:'Reject invalid CRC'},

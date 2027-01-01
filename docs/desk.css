@@ -57,6 +57,10 @@ input[type=radio],input[type=checkbox] { width:19px; height:19px; flex:none; acc
 .price strong { font:600 22px var(--mono) }
 #sample { margin-top:12px; text-align:left }
 #sample:hover { text-decoration:underline; text-underline-offset:5px }
+#mapExample { margin-top:4px }
+#mapExample summary:hover,#mapExample a { color:var(--lime) }
+#mapExample ol { padding-left:1.4em }
+#mapExample li { margin-top:12px }
 details { margin-top:18px; font-size:15px }
 details p { margin-top:12px }
 summary { cursor:pointer; font-weight:600; padding:6px 0 }
