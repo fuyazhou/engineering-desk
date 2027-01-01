@@ -1,0 +1,200 @@
+'use strict';
+const plans = {
+  map: {
+    name:'Register map check', models:1, points:5,
+    purpose:'Find gaps in a single register map.',
+    limit:'One map revision · Up to 5 points',
+    outputs:'Normalized CSV and an issue list for the supplied map.',
+    acceptance:'Account for each input point with a normalized row or an explicit issue. Check offsets, widths and overlaps.',
+    needed:'Sanitized map with point names, function codes, address convention, types, byte order, scale and units.'
+  },
+  profile: {
+    name:'Device profile', models:1, points:5,
+    purpose:'Trace decoded values to the device manual.',
+    limit:'One model and configuration · Up to 5 points',
+    outputs:'Reviewed map, source references and synthetic bytes with expected values.',
+    acceptance:'Recalculate each supported value from bytes and scale. Cite a manual page or record an unresolved assumption for every point.',
+    needed:'Register map, matching manual revision, page numbers and device configuration.'
+  },
+  suite: {
+    name:'RTU regression suite', models:1, points:10,
+    purpose:'Check how a parser handles valid and faulty replies.',
+    limit:'One model and configuration · Up to 10 points',
+    outputs:'Sourced profile, synthetic positive and negative RTU cases and an offline verifier.',
+    acceptance:'Replay the agreed fixtures. Each must decode to the expected value or fail for the stated reason.',
+    needed:'Map, matching manual revision and pages, configuration and expected parser behavior.'
+  },
+  fleet: {
+    name:'Fleet comparison', models:3, points:5,
+    purpose:'Compare equivalent points across models.',
+    limit:'2–3 models · Up to 5 points per model',
+    outputs:'Individual profiles and a cross-model comparison by point name.',
+    acceptance:'Trace each match to both maps. Flag missing points, different encodings and incompatible units.',
+    needed:'One map, manual revision, page references and configuration per model, plus shared point names.'
+  },
+  custom: {
+    name:'Custom feasibility review',
+    purpose:'Define a milestone for a larger offline project.',
+    limit:'One written feasibility milestone',
+    outputs:'Feasibility note with assumptions, open questions and a proposed test plan.',
+    acceptance:'Record a decision for each agreed question, the evidence still needed and a check for the next milestone.',
+    needed:'Sanitized inventory, constraints and one decision to support. Implementation is outside this milestone.'
+  }
+};
+const $ = id => document.getElementById(id);
+const query = new URLSearchParams(location.search);
+const requested = query.get('plan');
+let plan = Object.hasOwn(plans,requested) ? requested : 'map';
+const slug = query.get('model') || '';
+if (/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/.test(slug)) $('model').value = slug;
+const sections = [...document.querySelectorAll('section')];
+const steps = [...$('steps').children];
+const exclusions = 'Offline only. No field writes, device access, commissioning, certification or hardware verification.';
+const ready = 'Ready for discussion';
+const radios = {};
+let brief, content, step = 0;
+function node(tag, text) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  return el;
+}
+for (const [key, p] of Object.entries(plans)) {
+  const label = node('label','');
+  label.className = 'option';
+  const input = radios[key] = document.createElement('input');
+  input.type = 'radio';
+  input.name = 'plan';
+  input.value = key;
+  input.checked = key === plan;
+  input.onchange = () => { plan = key; render(); };
+  const body = node('span','');
+  body.append(node('strong',p.name),node('small',p.purpose));
+  label.append(input,body,node('b',p.points ? '≤ '+p.points+' pts' : 'Open'));
+  $('plans').append(label);
+}
+function qualify(p, models, points) {
+  const type = $('format').value;
+  const source = $('source').value;
+  if(type === 'live') return ['Outside scope','Live access, field writes and certification cannot be handled here.'];
+  if(type === 'bench') return ['Separate review','Simulated writes need a separate bench test plan.',null,'bench'];
+  if(type === 'compare') return ['Separate review','Compare two revisions separately, tracking added, removed and changed points.',null,'modbus'];
+  if(!models || !points) return ['Incomplete','Enter integer counts from 1 to 999.'];
+  if(plan === 'fleet' && models < 2) return ['Review scope','Comparison requires at least two models.',points <= 5 ? 'profile' : points <= 10 ? 'suite' : 'custom'];
+  if(plan !== 'custom') {
+    if(type === 'other') return ['Review scope','Nonstandard encoding or dynamic scaling needs a feasibility review.','custom'];
+    if(models > p.models || points > p.points) {
+      const route = models > 1 && models <= 3 && points <= 5 && plan !== 'suite' ? 'fleet' : 'custom';
+      return ['Review scope','Counts exceed the selected limits. Check the alternative deliverables before switching.',route];
+    }
+  }
+  const gaps = [];
+  if(!$('rights').checked) gaps.push('Confirm permission to share sanitized inputs.');
+  if(source === 'unknown') gaps.push('Prepare a sanitized map or inventory.');
+  if(source === 'map' && !['map','custom'].includes(plan)) gaps.push('Identify matching manual pages and revision.');
+  if(type === 'unknown' && plan !== 'custom') gaps.push('Confirm encoding and scale.');
+  if(gaps.length) return ['Missing inputs',gaps.join(' ')];
+  return plan === 'custom' ? ['Individual scoping','Agree on one decision and evidence requirements before starting.'] :
+    [ready,'The selected scope fits the declared counts. Evidence still needs human review.'];
+}
+function count(id) {
+  return $(id).validity.valid ? $(id).valueAsNumber : null;
+}
+function render() {
+  const p = plans[plan];
+  const models = count('models'), points = count('points');
+  const [status,reason,route,service] = qualify(p,models,points);
+  for(const id of ['name','limit','outputs','acceptance','needed']) $(id).textContent = p[id];
+  $('id').textContent = 'RB / '+plan;
+  $('state').textContent = step ? status : '';
+  const message = status+' — '+reason;
+  for(const id of ['guidance','outcome']) {
+    $(id).textContent = message;
+
+    if(route) {
+      const button = node('button','Switch to '+plans[route].name+' →');
+      button.onclick = () => {
+        plan = route;
+        radios[plan].checked = true;
+        show(1);
+      };
+      $(id).append(' ',button);
+    }
+  }
+  const sanitized = id => $(id).value.trim().replace(/[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g,'');
+  const model = sanitized('model'), question = sanitized('question');
+  const source = $('source').selectedOptions[0].textContent;
+  const format = $('format').selectedOptions[0].textContent;
+  const authorized = $('rights').checked;
+  brief = {plan,models,points,model,question,status,reason,source,format,authorized,
+    recommendedPlan:route || null, separateReview:service || null,
+    limit:p.limit,outputs:p.outputs,acceptance:p.acceptance,needed:p.needed,exclusions};
+  content = [
+    'REGISTER BENCH / '+p.name, message, '',
+    'Model or family: '+(model || 'Unspecified'),
+    'Question: '+(question || p.purpose),
+    'Models: '+(models ?? 'Invalid')+' · Max points per model: '+(points ?? 'Invalid'),
+    'Evidence: '+source,'Scope: '+format,
+    'Authorized sanitized inputs: '+(authorized ? 'Confirmed' : 'Unconfirmed'),
+    route ? 'Consider: '+plans[route].name : '', '',
+    'Requested scope: '+p.limit,'Required input: '+p.needed,'Outputs: '+p.outputs,
+    'Acceptance: '+p.acceptance, exclusions
+  ].join('\n');
+  if(typeof window.onScope === 'function') content = window.onScope(brief,content);
+  $('preview').textContent = content;
+  $('feedback').textContent = '';
+}
+function show(index) {
+  step = index;
+  sections.forEach((section,i) => {
+    section.hidden = i !== step;
+    if(i === step) steps[i].setAttribute('aria-current','step');
+    else steps[i].removeAttribute('aria-current');
+  });
+  render();
+  const heading = sections[step].querySelector('h2');
+  heading.focus({preventScroll:true});
+  if($('steps').getBoundingClientRect().top < 0) $('steps').scrollIntoView();
+}
+steps.forEach((button,i) => button.onclick = () => show(i));
+$('next').onclick = $('edit').onclick = () => show(1);
+$('back').onclick = () => show(0);
+$('review').onclick = () => show(2);
+document.querySelector('.fields').oninput = render;
+function download(name,data) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'}));
+  a.download = name+'.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href),30000);
+}
+$('download').onclick = () => download('brief',brief);
+$('copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(content);
+    $('feedback').textContent = 'Brief copied.';
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents($('preview'));
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    $('feedback').textContent = 'Clipboard unavailable. Copy the selected text manually.';
+  }
+};
+$('sample').onclick = () => {
+  const point = {name:'Temperature',fc:4,offset:0,type:'uint16',order:'AB',scale:0.1,unit:'°C'};
+  const decoded = {...point,source:'Synthetic specification A, p. 1',hex:'00EB',expected:23.5};
+  const examples = {
+    map:{normalized:[point],issues:[{row:2,reason:'Offset 0 already occupied by Temperature'}]},
+    profile:decoded,
+    suite:{point:decoded,cases:[
+      {request:'01 04 00 00 00 01 31 CA',reply:'01 04 02 00 EB 00 00',expected:'Reject invalid CRC'},
+      {request:'01 04 00 00 00 01 31 CA',reply:'01 04 02 00 EB F9 7F',expected:'Decode 23.5 °C'}
+    ]},
+    fleet:{a:decoded,b:{...decoded,offset:7,source:'Synthetic specification B, p. 2'},finding:'Same unit and scale, different offsets.'},
+    custom:{question:'Can two exports share a scale?',decision:'Unresolved',evidenceNeeded:'Both scale definitions',nextCheck:'Compare the decoded value of a shared fixture.'}
+  };
+  download('synthetic-'+plan,{notice:'Synthetic excerpt only. No device evidence. Do not transmit.',plan,example:examples[plan]});
+};
+steps[0].setAttribute('aria-current','step');
+render();

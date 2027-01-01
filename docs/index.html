@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Engineering Desk · Register Bench</title>
+<link rel="stylesheet" href="desk.css">
+<script defer src="desk.js"></script>
+</head>
+<body>
+<header><div class="wrap row">
+<a class="brand row" href="https://fuyazhou.github.io/one-person-company-lab/"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="5" fill="#c0f697"/><path d="M4 20H10V10H17V20H23V13H28" stroke="#0b2132" stroke-width="2.5" fill="none"/></svg>Register Bench</a>
+<nav aria-label="Tools"><a href="https://fuyazhou.github.io/modbus-atlas/">Device Atlas</a><a href="https://fuyazhou.github.io/integration-examples/">Examples</a><a href="https://fuyazhou.github.io/modbus-proof/">RTU checks</a></nav>
+</div></header>
+<main class="wrap">
+<div class="row intro"><div><div class="code">Engineering Desk</div>
+<h1>Modbus project brief</h1></div><span class="local row"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="7" width="10" height="8" rx="1"/><path d="M5 7V4a3 3 0 0 1 6 0V7M8 10v2"/></svg>Local only</span></div>
+<p>Define a read-only review and export a brief for discussion. Nothing is uploaded or saved here.</p>
+<noscript>Enable JavaScript to use this offline tool.</noscript>
+<div class="workspace">
+<div>
+<nav id="steps" aria-label="Brief steps">
+<button><span>01</span> Scope</button><button><span>02</span> Inputs</button><button><span>03</span> Brief</button>
+</nav>
+<section>
+<h2 tabindex="-1">What do you need to check?</h2>
+<p class="estimate">Select a scope to inspect its limits.</p>
+<div role="radiogroup" aria-label="Review type" id="plans"></div>
+<div class="actions"><button class="primary" id="next">Define inputs →</button></div>
+</section>
+<section hidden>
+<h2 tabindex="-1">Describe the input</h2>
+<p>Use public names or aliases only. Leave out credentials, site identifiers, raw logs and private links.</p>
+<div class="fields">
+<label class="wide">Device model or family (optional)<input id="model" maxlength="100" autocomplete="off" placeholder="Public model or alias"></label>
+<label class="wide">Review question (optional)<input id="question" maxlength="200" autocomplete="off" placeholder="Can two models share a temperature scale?"></label>
+<label>Models<input type="number" id="models" min="1" max="999" value="1" required></label>
+<label>Most points per model<input type="number" id="points" min="1" max="999" value="1" required></label>
+<label class="wide">Available evidence<select id="source">
+<option value="unknown">Still gathering material</option>
+<option value="map">One sanitized register map per model</option>
+<option value="manual">Map and matching manual with revision and pages</option>
+</select></label>
+<label class="wide">Technical scope<select id="format">
+<option value="unknown">Encoding or scale still unknown</option>
+<option value="standard">FC03 / FC04 · fixed scale · 16 or 32 bits</option>
+<option value="other">Other offline encoding or dynamic scale</option>
+<option value="compare">Compare two map revisions</option>
+<option value="bench">Simulated writes and readback</option>
+<option value="live">Live access, field writes or certification</option>
+</select></label>
+<label class="wide check"><input type="checkbox" id="rights">I can provide authorized, sanitized inputs for this review.</label>
+</div>
+<div id="guidance" aria-live="polite"></div>
+<div class="actions"><button id="back">← Scope</button><button class="primary" id="review">Preview brief →</button></div>
+</section>
+<section hidden>
+<h2 tabindex="-1">Review your brief</h2>
+<p id="outcome" role="status"></p>
+<pre id="preview" tabindex="0"></pre>
+<div class="actions"><button id="edit">← Inputs</button><button class="secondary" id="copy">Copy text</button><button class="primary" id="download">Download JSON ↓</button></div>
+<p id="feedback" role="status"></p>
+
+</section>
+</div>
+<aside aria-label="Scope details">
+<div class="panel">
+<div class="row"><span class="code">Scope preview</span><span class="mono" id="id"></span></div>
+<h2 id="name"></h2>
+<p id="limit"></p>
+<div id="state" role="status"></div>
+<h3>Deliverables</h3><p id="outputs"></p>
+<h3>Acceptance check</h3><p id="acceptance"></p>
+<h3>Required input</h3><p id="needed"></p>
+
+<button id="sample">Download synthetic example ↓</button>
+</div>
+<details><summary>Limits and other reviews</summary>
+<p>No live device access, field writes, commissioning, or certification. Synthetic results cannot establish hardware behavior.</p>
+<p>Use a separate test plan for simulated writes and revision comparisons.</p>
+</details>
+</aside>
+</div>
+</main>
+<footer class="wrap row"><a href="https://fuyazhou.github.io/one-person-company-lab/">← Register Bench</a><span>Offline scoping tool · Synthetic examples</span></footer>
+</body></html>
