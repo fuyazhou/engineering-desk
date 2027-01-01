@@ -12,25 +12,25 @@ const plans = {
     name:'Device profile', models:1, points:5,
     purpose:'Trace decoded values to the device manual.',
     limit:'One model and configuration · Up to 5 points',
-    outputs:'Reviewed map, source references and synthetic bytes with expected values.',
-    acceptance:'Recalculate each supported value from bytes and scale. Cite a manual page or record an unresolved assumption for every point.',
-    needed:'Register map, matching manual revision, page numbers and device configuration.'
+    outputs:'Reviewed map, cited evidence and worked examples with reference bytes and expected readings.',
+    acceptance:'Decode each point using the documented order and scale. Match the independent expected reading and unit. Missing or conflicting evidence blocks release. Assumptions cannot replace evidence.',
+    needed:'Map, matching manual revision and one configuration per model. For each point, cite the page or section and decoding basis. Before simulation, record the reference bytes, independent expected reading, unit and source.'
   },
   suite: {
     name:'RTU regression suite', models:1, points:10,
     purpose:'Check how a parser handles valid and faulty replies.',
     limit:'One model and configuration · Up to 10 points',
-    outputs:'Sourced profile, synthetic positive and negative RTU cases and an offline verifier.',
-    acceptance:'Replay the agreed fixtures. Each must decode to the expected value or fail for the stated reason.',
-    needed:'Map, matching manual revision and pages, configuration and expected parser behavior.'
+    outputs:'Sourced profile, reference evidence, positive and negative RTU cases and an offline verifier.',
+    acceptance:'Replay every case. Match each independent expected reading or reject the reply for the agreed reason. Missing or conflicting evidence blocks release. Assumptions cannot replace evidence.',
+    needed:'Map, matching manual revision and one configuration per model. For each point, cite the page or section and decoding basis. Before simulation, record the reference bytes, independent expected reading, unit and source. Specify expected parser behavior.'
   },
   fleet: {
     name:'Fleet comparison', models:3, points:5,
     purpose:'Compare equivalent points across models.',
     limit:'2–3 models · Up to 5 points per model',
-    outputs:'Individual profiles and a cross-model comparison by point name.',
-    acceptance:'Trace each match to both maps. Flag missing points, different encodings and incompatible units.',
-    needed:'One map, manual revision, page references and configuration per model, plus shared point names.'
+    outputs:'Individual profiles with reference evidence and a cross-model comparison by point name.',
+    acceptance:'Verify each reading against its independent reference. Flag missing points, different encodings and incompatible units. Missing or conflicting evidence blocks release. Assumptions cannot replace evidence.',
+    needed:'Map, matching manual revision and one configuration per model. For each point, cite the page or section and decoding basis. Before simulation, record the reference bytes, independent expected reading, unit and source. Identify shared point names.'
   },
   custom: {
     name:'Custom feasibility review',
@@ -92,7 +92,7 @@ function qualify(p, models, points) {
   const gaps = [];
   if(!$('rights').checked) gaps.push('Confirm permission to share sanitized inputs.');
   if(source === 'unknown') gaps.push('Prepare a sanitized map or inventory.');
-  if(source === 'map' && !['map','custom'].includes(plan)) gaps.push('Identify matching manual pages and revision.');
+  if(source === 'map' && !['map','custom'].includes(plan)) gaps.push('Identify the matching manual revision and page or section.');
   if(type === 'unknown' && plan !== 'custom') gaps.push('Confirm encoding and scale.');
   if(gaps.length) return ['Missing inputs',gaps.join(' ')];
   return plan === 'custom' ? ['Individual scoping','Agree on one decision and evidence requirements before starting.'] :
@@ -204,7 +204,14 @@ $('copy').onclick = async () => {
 };
 $('sample').onclick = () => {
   const point = {name:'Temperature',fc:4,offset:0,type:'uint16',order:'AB',scale:0.1,unit:'°C'};
-  const decoded = {...point,source:'Synthetic specification A, p. 1',hex:'00EB',expected:23.5};
+  const fixture = (model,offset,page) => ({
+    ...point,model,offset,revision:'R1',configuration:'RTU, tenths of a degree',
+    document:'Synthetic specification '+model+' R1',locator:'page:'+page,
+    source:'Synthetic specification '+model+' R1, p. '+page,
+    basis:'FC04, zero-based offset '+offset+', unsigned big-endian tenths of a degree.',
+    reference_source:'Fixed stimulus T1, 23.5 °C',kind:'synthetic',hex:'00EB',expected:23.5
+  });
+  const decoded = fixture('A',0,1);
   const examples = {
     map:{
       scope:'One of three findings from five synthetic points. Diagnostic only. Do not use as device configuration.',
@@ -237,7 +244,7 @@ $('sample').onclick = () => {
       {request:'01 04 00 00 00 01 31 CA',reply:'01 04 02 00 EB 00 00',expected:'Reject invalid CRC'},
       {request:'01 04 00 00 00 01 31 CA',reply:'01 04 02 00 EB F9 7F',expected:'Decode 23.5 °C'}
     ]},
-    fleet:{a:decoded,b:{...decoded,offset:7,source:'Synthetic specification B, p. 2'},finding:'Same unit and scale, different offsets.'},
+    fleet:{a:decoded,b:fixture('B',7,2),finding:'Same unit and scale, different offsets.'},
     custom:{question:'Can two exports share a scale?',decision:'Unresolved',evidenceNeeded:'Both scale definitions',nextCheck:'Compare the decoded value of a shared fixture.'}
   };
   download('synthetic-'+plan,{notice:'Synthetic excerpt only. No device evidence. Do not transmit.',plan,example:examples[plan]});
